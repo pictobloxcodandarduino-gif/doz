@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>دوز با ربات — بازی</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#06b6d4;
+    --accent-2:#7c3aed;
+    --text:#e6eef8;
+    --muted:#94a3b8;
+    --win:#16a34a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:Inter, "Helvetica Neue", Arial;
+    background:
+      radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.08), transparent 10%),
+      radial-gradient(900px 400px at 90% 90%, rgba(6,182,212,0.06), transparent 10%),
+      var(--bg);
+    color:var(--text);
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+
+  .container{
+    width:100%;max-width:900px;border-radius:14px;padding:28px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    transform:translateY(0);
+    animation: floatIn .6s cubic-bezier(.2,.9,.3,1);
+  }
+  @keyframes floatIn{
+    from{opacity:0; transform:translateY(18px) scale(.99)}
+    to{opacity:1; transform:translateY(0) scale(1)}
+  }
+
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  h1{font-size:20px;margin:0;display:flex;gap:10px;align-items:center}
+  .logo{
+    width:44px;height:44px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;font-weight:700;color:white;box-shadow:0 6px 18px rgba(12,18,30,0.5);
+    transform:rotate(-10deg);
+  }
+  .controls{display:flex;gap:10px;align-items:center}
+  .btn{
+    background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:10px;color:var(--text);
+    cursor:pointer;font-weight:600;backdrop-filter:blur(4px);
+    transition:all .18s;
+  }
+  .btn:hover{transform:translateY(-3px);box-shadow:0 6px 18px rgba(3,7,18,0.6)}
+  .btn.primary{
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));border:0;color:#021321;
+  }
+
+  .board-wrap{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+  .board{
+    width:360px;height:360px;border-radius:18px;padding:14px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+    display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+  }
+  .cell{
+    background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.0));
+    border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:56px;font-weight:800;color:var(--text);cursor:pointer;position:relative;
+    transition:transform .15s cubic-bezier(.2,.9,.3,1), box-shadow .15s;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .cell:before{
+    content:"";position:absolute;inset:0;border-radius:12px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.02);
+    transition:box-shadow .18s;
+  }
+  .cell:hover{transform:translateY(-6px) rotate(-1deg); box-shadow: 0 10px 30px rgba(2,6,23,0.6)}
+  .cell.disabled{cursor:default;opacity:0.86;transform:none}
+  .mark{display:inline-block;transform:scale(.2) rotate(-10deg);opacity:0;animation:pop .45s forwards}
+  @keyframes pop{
+    to{transform:scale(1) rotate(0);opacity:1}
+  }
+
+  .status{
+    min-width:220px;padding:14px;border-radius:12px;background:linear-gradient(180deg, rgba(0,0,0,0.15), rgba(255,255,255,0.02));
+    border:1px solid rgba(255,255,255,0.02);display:flex;flex-direction:column;gap:10px;
+  }
+  .status .line{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .muted{color:var(--muted);font-size:13px}
+  .robot-thinking{display:flex;gap:8px;align-items:center}
+  .dots{width:36px;text-align:left}
+  .dots span{display:inline-block;animation:dot .9s infinite;opacity:.2;font-weight:900}
+  .dots span:nth-child(2){animation-delay:.12s}
+  .dots span:nth-child(3){animation-delay:.24s}
+  @keyframes dot{50%{opacity:1; transform:translateY(-6px)}}
+
+  .score{display:flex;gap:8px;align-items:center}
+  .pill{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);font-weight:700}
+
+  .line-overlay{position:absolute;pointer-events:none;inset:0}
+  .win-line{
+    position:absolute;height:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    left:0;top:0;border-radius:999px;transform-origin:center;opacity:0;filter:drop-shadow(0 6px 20px rgba(0,0,0,0.6));
+    animation:winshow .9s forwards;
+  }
+  @keyframes winshow{to{opacity:1}}
+
+  .confetti {position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:14px}
+  .confetti i{
+    position:absolute;width:10px;height:14px;opacity:0;transform:translateY(-30px) rotate(0);
+    animation:confetti-fall linear forwards;
+  }
+  @keyframes confetti-fall{
+    from{opacity:1; transform:translateY(-40px) rotate(0)}
+    to{opacity:1; transform:translateY(420px) rotate(540deg)}
+  }
+
+  /* small screens */
+  @media (max-width:720px){
+    .board{width:300px;height:300px}
+    .container{padding:18px}
+  }
+
+  footer{margin-top:14px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;align-items:center}
+  .hint{opacity:.9}
+</style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="دوز با ربات">
+    <header>
+      <h1><span class="logo">د</span>دوز با ربات</h1>
+      <div class="controls">
+        <button class="btn" id="resetBtn" title="نوسازی بازی">بازنشانی</button>
+        <button class="btn primary" id="playAgain" title="شروع مجدد">شروع جدید</button>
+      </div>
+    </header>
+
+    <div style="position:relative" class="board-wrap">
+      <div class="board" id="board" aria-live="polite" aria-label="صفحه بازی">
+        <!-- 9 سلول به صورت خودکار توسط جاوااسکریپت پر می‌شود -->
+      </div>
+
+      <div class="status" aria-hidden="false">
+        <div class="line">
+          <div>
+            <div style="font-weight:800">وضعیت:</div>
+            <div id="statusText" class="muted">نوبت شماست</div>
+          </div>
+          <div class="robot-thinking">
+            <div style="font-size:12px" class="muted">ربات</div>
+            <div class="dots" aria-hidden="true"><span>•</span><span>•</span><span>•</span></div>
+          </div>
+        </div>
+
+        <div class="line">
+          <div>
+            <div class="muted">شما: <span id="playerSymbol">X</span></div>
+            <div class="muted">ربات: <span id="aiSymbol">O</span></div>
+          </div>
+          <div class="score">
+            <div class="pill">شما: <span id="scoreP">0</span></div>
+            <div class="pill">ربات: <span id="scoreA">0</span></div>
+            <div class="pill">مساوی: <span id="scoreD">0</span></div>
+          </div>
+        </div>
+
+        <div class="line">
+          <div class="muted">سختی: <select id="difficulty">
+            <option value="hard" selected>سخت (غیرقابل‌باخت)</option>
+            <option value="medium">متوسط</option>
+            <option value="easy">آسان</option>
+          </select></div>
+        </div>
+      </div>
+
+      <div class="line-overlay" id="lineOverlay"></div>
+
+      <div class="confetti" id="confetti"></div>
+    </div>
+
+    <footer>
+      <div class="hint">برای حرکت روی خانه کلیک کن — ربات لحظه‌ای فکر می‌کنه ✨</div>
+      <div style="opacity:.8">نسخه آزمایشی</div>
+    </footer>
+  </div>
+
+<script>
+(() => {
+  const boardEl = document.getElementById('board');
+  const statusText = document.getElementById('statusText');
+  const resetBtn = document.getElementById('resetBtn');
+  const playAgain = document.getElementById('playAgain');
+  const lineOverlay = document.getElementById('lineOverlay');
+  const confettiRoot = document.getElementById('confetti');
+  const difficultySel = document.getElementById('difficulty');
+  const scoreP = document.getElementById('scoreP'), scoreA = document.getElementById('scoreA'), scoreD = document.getElementById('scoreD');
+  const playerSymbolSpan = document.getElementById('playerSymbol');
+  const aiSymbolSpan = document.getElementById('aiSymbol');
+
+  let board = Array(9).fill(null);
+  let player = 'X', ai = 'O';
+  let myTurn = true;
+  let scores = {p:0,a:0,d:0};
+  let locked = false;
+
+  function init(){
+    boardEl.innerHTML = '';
+    lineOverlay.innerHTML = '';
+    board = Array(9).fill(null);
+    locked = false;
+    myTurn = true;
+    statusText.textContent = 'نوبت شماست';
+    for(let i=0;i<9;i++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.index = i;
+      cell.setAttribute('role','button');
+      cell.tabIndex = 0;
+      cell.addEventListener('click', onCellClick);
+      cell.addEventListener('keydown', (e)=>{ if(e.key==='Enter') onCellClick(e) });
+      boardEl.appendChild(cell);
+    }
+    maybeAIFirst();
+  }
+
+  function maybeAIFirst(){
+    // رندوم شانس که ربات اول بزنه گاهی
+    if(Math.random() < 0.15){
+      myTurn = false;
+      robotMoveWithDelay();
+    }
+  }
+
+  function onCellClick(e){
+    if(locked) return;
+    const idx = Number(e.currentTarget.dataset.index);
+    if(board[idx]) return;
+    if(!myTurn) return;
+    makeMove(idx, player);
+    myTurn = false;
+    updateAfterMove();
+  }
+
+  function makeMove(idx, symbol){
+    board[idx] = symbol;
+    const cell = boardEl.querySelector(`[data-index="${idx}"]`);
+    cell.classList.add('disabled');
+    const mark = document.createElement('div');
+    mark.className = 'mark';
+    mark.textContent = symbol;
+    // small color difference
+    if(symbol === 'X'){
+      mark.style.color = 'var(--accent)';
+      mark.style.textShadow = '0 6px 18px rgba(6,182,212,0.07)';
+    } else {
+      mark.style.color = 'var(--accent-2)';
+      mark.style.textShadow = '0 6px 18px rgba(124,58,237,0.07)';
+    }
+    cell.appendChild(mark);
+    // tiny soundless animation effect:
+    mark.animate([{transform:'scale(0.2) rotate(-20deg)'},{transform:'scale(1) rotate(0)'}], {duration:380, easing:'cubic-bezier(.2,.9,.3,1)'});
+  }
+
+  function updateAfterMove(){
+    const winnerInfo = checkWin(board);
+    if(winnerInfo.winner){
+      locked = true;
+      showWin(winnerInfo);
+      return;
+    }
+    if(board.every(Boolean)){
+      // draw
+      locked = true;
+      scores.d++;
+      scoreD.textContent = scores.d;
+      statusText.textContent = 'مساوی شد!';
+      triggerDrawAnimation();
+      return;
+    }
+    if(!myTurn){
+      robotMoveWithDelay();
+    } else {
+      statusText.textContent = 'نوبت شماست';
+    }
+  }
+
+  function robotMoveWithDelay(){
+    statusText.textContent = 'ربات در حال فکر...';
+    // show thinking dots visible via CSS animation (they always animate)
+    locked = true;
+    // delay depends on difficulty
+    const delay = difficultySel.value === 'easy' ? 400 : difficultySel.value==='medium' ? 700 : 1100;
+    setTimeout(()=>{
+      const idx = chooseAIMove(board.slice(), ai);
+      makeMove(idx, ai);
+      myTurn = true;
+      locked = false;
+      updateAfterMove();
+      if(!locked) statusText.textContent = 'نوبت شماست';
+    }, delay + Math.random()*350);
+  }
+
+  function chooseAIMove(current, symbol){
+    if(difficultySel.value === 'easy'){
+      // random available
+      const avail = current.map((v,i)=>v?null:i).filter(v=>v!==null);
+      return avail[Math.floor(Math.random()*avail.length)];
+    } else if(difficultySel.value === 'medium'){
+      // sometimes best, sometimes random
+      if(Math.random() < 0.6) return minimaxRoot(current, ai);
+      const avail = current.map((v,i)=>v?null:i).filter(v=>v!==null);
+      return avail[Math.floor(Math.random()*avail.length)];
+    } else {
+      return minimaxRoot(current, ai);
+    }
+  }
+
+  // Minimax core
+  const winLines = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  function checkWin(b){
+    for(const line of winLines){
+      const [a,c,d] = line;
+      if(b[line[0]] && b[line[0]] === b[line[1]] && b[line[1]] === b[line[2]]){
+        return {winner: b[line[0]], line};
+      }
+    }
+    return {winner:null};
+  }
+
+  function minimaxRoot(boardState, aiPlayer){
+    let bestScore = -Infinity; let bestMove = null;
+    const avail = boardState.map((v,i)=>v?null:i).filter(v=>v!==null);
+    for(const i of avail){
+      boardState[i] = aiPlayer;
+      const score = minimax(boardState, 0, false, aiPlayer);
+      boardState[i] = null;
+      if(score > bestScore){ bestScore = score; bestMove = i; }
+    }
+    return bestMove ?? avail[0];
+  }
+
+  function minimax(boardState, depth, isMaximizing, aiPlayer){
+    const humanPlayer = aiPlayer === 'X' ? 'O' : 'X';
+    const result = checkWin(boardState);
+    if(result.winner === aiPlayer) return 10 - depth;
+    if(result.winner === humanPlayer) return depth - 10;
+    if(boardState.every(Boolean)) return 0;
+
+    if(isMaximizing){
+      let best = -Infinity;
+      for(let i=0;i<9;i++){
+        if(!boardState[i]){
+          boardState[i] = aiPlayer;
+          const val = minimax(boardState, depth+1, false, aiPlayer);
+          boardState[i] = null;
+          best = Math.max(best, val);
+        }
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for(let i=0;i<9;i++){
+        if(!boardState[i]){
+          boardState[i] = humanPlayer;
+          const val = minimax(boardState, depth+1, true, aiPlayer);
+          boardState[i] = null;
+          best = Math.min(best, val);
+        }
+      }
+      return best;
+    }
+  }
+
+  function showWin({winner, line}){
+    // Highlight win line and update scores
+    const [a,b,c] = line;
+    // draw overlay line
+    const cellA = boardEl.children[a].getBoundingClientRect();
+    const cellC = boardEl.children[c].getBoundingClientRect();
+    const parentRect = boardEl.getBoundingClientRect();
+
+    const x1 = cellA.left - parentRect.left + cellA.width/2;
+    const y1 = cellA.top - parentRect.top + cellA.height/2;
+    const x2 = cellC.left - parentRect.left + cellC.width/2;
+    const y2 = cellC.top - parentRect.top + cellC.height/2;
+    const angle = Math.atan2(y2-y1, x2-x1) * 180 / Math.PI;
+    const length = Math.hypot(x2-x1, y2-y1) + 18;
+
+    const lineEl = document.createElement('div');
+    lineEl.className = 'win-line';
+    lineEl.style.width = length + 'px';
+    lineEl.style.left = ( (x1 + x2)/2 - length/2 ) + 'px';
+    lineEl.style.top = ( (y1 + y2)/2 - 3 ) + 'px';
+    lineEl.style.transform = `rotate(${angle}deg)`;
+    lineOverlay.appendChild(lineEl);
+
+    // twinkle winners
+    const winningCells = [a,b,c].map(i => boardEl.children[i]);
+    winningCells.forEach((cell,idx)=>{
+      cell.animate([
+        {boxShadow:'0 0 0 0 rgba(0,0,0,0)'},
+        {boxShadow:'0 20px 40px rgba(0,0,0,0.6)'}
+      ], {duration:700 + idx*120, direction:'alternate', iterations:4});
+    });
+
+    if(winner === player){
+      scores.p++; scoreP.textContent = scores.p; statusText.textContent = 'تبریک! شما برنده شدید 🎉';
+      spawnConfetti();
+    } else {
+      scores.a++; scoreA.textContent = scores.a; statusText.textContent = 'ربات برنده شد 🤖';
+      // small shake
+      document.querySelector('.container').animate([{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}], {duration:500});
+    }
+  }
+
+  function spawnConfetti(){
+    confettiRoot.innerHTML = '';
+    const colors = ['#06b6d4','#7c3aed','#f97316','#f43f5e','#10b981'];
+    for(let i=0;i<28;i++){
+      const el = document.createElement('i');
+      el.style.left = (Math.random()*100)+'%';
+      el.style.top = (-10 - Math.random()*20) + 'px';
+      el.style.background = colors[Math.floor(Math.random()*colors.length)];
+      const dur = 1400 + Math.random()*900;
+      el.style.animationDuration = dur + 'ms';
+      el.style.transform = `rotate(${Math.random()*360}deg)`;
+      el.style.opacity = 0;
+      el.style.borderRadius = (Math.random()>0.5? '2px':'50%');
+      confettiRoot.appendChild(el);
+    }
+    // remove after a while
+    setTimeout(()=>confettiRoot.innerHTML='', 2600);
+  }
+
+  function triggerDrawAnimation(){
+    // pulse board
+    boardEl.animate([{filter:'grayscale(0)'},{filter:'grayscale(.7)'}], {duration:900, direction:'alternate', iterations:4});
+    statusText.textContent = 'مساوی!';
+  }
+
+  resetBtn.addEventListener('click', ()=>{
+    // clear current board but keep scores
+    init();
+  });
+  playAgain.addEventListener('click', ()=>{
+    scores = {p:0,a:0,d:0};
+    scoreP.textContent = '0'; scoreA.textContent='0'; scoreD.textContent='0';
+    init();
+  });
+
+  // start:
+  init();
+
+  // small helper: allow toggling symbols by clicking playerSymbol
+  playerSymbolSpan.addEventListener('click', () => {
+    [player, ai] = [ai, player];
+    playerSymbolSpan.textContent = player;
+    aiSymbolSpan.textContent = ai;
+    init();
+  });
+
+  // accessibility: keyboard shortcut R to reset
+  document.addEventListener('keydown', (e)=>{
+    if(e.key.toLowerCase()==='r') init();
+  });
+
+  // Expose functions for debugging (not necessary, safe)
+  window._ttt = {board,init};
+
+})();
+</script>
+</body>
+</html>
